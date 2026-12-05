@@ -324,6 +324,8 @@ export function GridAndPlates({ validationMap, onDragChange }: GridAndPlatesProp
               if (activeTool === 'ruler') {
                 e.stopPropagation();
                 addRulerPoint([e.point.x, e.point.y, plateFrontZ]);
+              } else if (activeTool === 'select') {
+                e.stopPropagation();
               }
             }}
           >

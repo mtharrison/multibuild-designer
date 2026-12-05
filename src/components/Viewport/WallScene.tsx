@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Edges, Html } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -31,6 +31,7 @@ export function WallScene({ onDragChange }: WallSceneProps) {
   const [draggingVertexIdx, setDraggingVertexIdx] = useState<number | null>(null);
   const [draftPolygon, setDraftPolygon] = useState<Point2D[] | null>(null);
   const [draftInvalid, setDraftInvalid] = useState(false);
+  const wallPointerDownRef = useRef(false);
 
   const activePoly = draftPolygon ?? wallPolygon;
 
@@ -129,11 +130,16 @@ export function WallScene({ onDragChange }: WallSceneProps) {
       <mesh
         geometry={wallGeo}
         receiveShadow
+        onPointerDown={() => {
+          wallPointerDownRef.current = activeTool === 'select';
+        }}
         onClick={(e) => {
+          const startedOnWall = wallPointerDownRef.current;
+          wallPointerDownRef.current = false;
           if (activeTool === 'ruler') {
             e.stopPropagation();
             addRulerPoint([e.point.x, e.point.y, e.point.z]);
-          } else if (activeTool === 'select') {
+          } else if (activeTool === 'select' && startedOnWall && e.delta <= 4) {
             e.stopPropagation();
             setSelection([], null);
           }
@@ -245,6 +251,9 @@ export function WallScene({ onDragChange }: WallSceneProps) {
             position={[obs.xMm + obs.widthMm / 2, obs.yMm + obs.heightMm / 2, depth / 2]}
           >
             <mesh
+              onPointerDown={(e) => {
+                if (activeTool === 'select') e.stopPropagation();
+              }}
               onClick={(e) => {
                 e.stopPropagation();
                 if (activeTool === 'ruler') {
@@ -287,6 +296,9 @@ export function WallScene({ onDragChange }: WallSceneProps) {
             <mesh
               castShadow
               receiveShadow
+              onPointerDown={(e) => {
+                if (activeTool === 'select') e.stopPropagation();
+              }}
               onClick={(e) => {
                 e.stopPropagation();
                 if (activeTool === 'ruler') {

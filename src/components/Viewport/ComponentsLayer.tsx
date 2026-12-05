@@ -239,6 +239,8 @@ export function ComponentsLayer({ validationMap, onDragChange }: ComponentsLayer
             if (activeTool === 'ruler') {
               e.stopPropagation();
               addRulerPoint([e.point.x, e.point.y, e.point.z]);
+            } else if (activeTool === 'select' || isSnapTarget) {
+              e.stopPropagation();
             }
           }}
         >
@@ -296,6 +298,7 @@ export function ComponentsLayer({ validationMap, onDragChange }: ComponentsLayer
         <mesh
           position={[700, 450, getPlateFrontZ(doc.mountConfig.offsetMm) + 2]}
           onPointerMove={handleDragPlaneMove}
+          onClick={(e) => e.stopPropagation()}
           visible={false}
         >
           <planeGeometry args={[16000, 16000]} />
