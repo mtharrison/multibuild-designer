@@ -3,6 +3,7 @@ import {
   createLShapedWall,
   createRectangularWall,
   createSlopedWall,
+  edgeLength,
   getPolygonBounds,
   isSelfIntersectingPolygon,
   isValidSimplePolygon,
@@ -10,6 +11,7 @@ import {
   pointInPolygon,
   polygonArea,
   rectInsidePolygon,
+  resizePolygonEdge,
   signedPolygonArea,
 } from './polygon';
 
@@ -82,5 +84,29 @@ describe('2D wall polygon geometry', () => {
     expect(rectInsidePolygon({ x: 0, y: 0, width: 400, height: 800 }, sloped)).toBe(true);
     // Exceeds slope at x=400 (top-right corner at (400, 850) > 800)
     expect(rectInsidePolygon({ x: 0, y: 0, width: 400, height: 850 }, sloped)).toBe(false);
+  });
+
+  test('resizePolygonEdge preserves 90° rectangle corners and updates sloped edges accurately', () => {
+    const rect = createRectangularWall(1400, 900);
+    // Resize bottom edge (idx 0) from 1400 -> 1600
+    const wider = resizePolygonEdge(rect, 0, 1600)!;
+    expect(getPolygonBounds(wider)).toMatchObject({ width: 1600, height: 900 });
+    expect(edgeLength(wider[0], wider[1])).toBeCloseTo(1600, 1);
+    expect(edgeLength(wider[2], wider[3])).toBeCloseTo(1600, 1);
+
+    // Resize left edge (idx 3) from 900 -> 1050
+    const taller = resizePolygonEdge(wider, 3, 1050)!;
+    expect(getPolygonBounds(taller)).toMatchObject({ width: 1600, height: 1050 });
+    expect(edgeLength(taller[1], taller[2])).toBeCloseTo(1050, 1);
+
+    // Resize sloped ceiling edge (idx 2)
+    const sloped = createSlopedWall(1000, 1000, 600);
+    const resizedSlope = resizePolygonEdge(sloped, 2, 1200)!;
+    expect(resizedSlope).not.toBeNull();
+    expect(edgeLength(resizedSlope[2], resizedSlope[3])).toBeCloseTo(1200, 1);
+
+    // Reject tiny/negative lengths
+    expect(resizePolygonEdge(rect, 0, 10)).toBeNull();
+    expect(resizePolygonEdge(rect, 0, -50)).toBeNull();
   });
 });

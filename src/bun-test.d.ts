@@ -11,6 +11,7 @@ declare module 'bun:test' {
     toBe(expected: unknown): void;
     toEqual(expected: unknown): void;
     toStrictEqual(expected: unknown): void;
+    toMatchObject(expected: Record<string, unknown>): void;
     toBeCloseTo(expected: number, numDigits?: number): void;
     toBeGreaterThan(expected: number): void;
     toBeGreaterThanOrEqual(expected: number): void;

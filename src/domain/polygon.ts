@@ -293,3 +293,95 @@ export function rectInsidePolygon(
 export function edgeLength(a: Point2D, b: Point2D): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
+
+/**
+ * Resizes polygon edge `edgeIdx` (connecting vertex `edgeIdx` -> `(edgeIdx + 1) % n`) to `newLengthMm`.
+ * For axis-aligned orthogonal edges, keeps adjacent 90° corners square when valid; for diagonal edges,
+ * moves the endpoint along the edge's unit vector. Returns null if the resulting polygon would be invalid.
+ */
+export function resizePolygonEdge(
+  poly: Point2D[],
+  edgeIdx: number,
+  newLengthMm: number
+): Point2D[] | null {
+  const n = poly.length;
+  if (n < 3 || edgeIdx < 0 || edgeIdx >= n) return null;
+  if (!Number.isFinite(newLengthMm) || newLengthMm < 50) return null;
+
+  const nextIdx = (edgeIdx + 1) % n;
+  const a = poly[edgeIdx];
+  const b = poly[nextIdx];
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const curLen = Math.hypot(dx, dy);
+  if (curLen <= EPS) return null;
+
+  const delta = newLengthMm - curLen;
+  if (Math.abs(delta) <= 1e-4) return [...poly];
+
+  const isHorizontal = Math.abs(dy) <= 1e-3;
+  const isVertical = Math.abs(dx) <= 1e-3;
+
+  const roundCoord = (v: number) => Math.round(v * 100) / 100;
+
+  if (isHorizontal) {
+    // Anchor smaller-X endpoint so left wall stays anchored when resizing rectangles
+    const movingIdx = a.x <= b.x ? nextIdx : edgeIdx;
+    const otherIdx = movingIdx === nextIdx ? edgeIdx : nextIdx;
+    const oldX = poly[movingIdx].x;
+    const newX = roundCoord(oldX + delta);
+    const adjIdx = movingIdx === nextIdx ? (nextIdx + 1) % n : (edgeIdx - 1 + n) % n;
+
+    // Try preserving 90° corner if adjacent edge is vertical
+    if (adjIdx !== otherIdx && Math.abs(poly[adjIdx].x - oldX) <= 1e-3) {
+      const orthoCandidate = poly.map((p, idx) =>
+        idx === movingIdx || idx === adjIdx ? { ...p, x: newX } : { ...p }
+      );
+      if (isValidSimplePolygon(orthoCandidate)) return normalizeCCW(orthoCandidate);
+    }
+
+    const singleCandidate = poly.map((p, idx) =>
+      idx === movingIdx ? { ...p, x: newX } : { ...p }
+    );
+    return isValidSimplePolygon(singleCandidate) ? normalizeCCW(singleCandidate) : null;
+  }
+
+  if (isVertical) {
+    // Anchor smaller-Y endpoint so bottom baseline stays anchored
+    const movingIdx = a.y <= b.y ? nextIdx : edgeIdx;
+    const otherIdx = movingIdx === nextIdx ? edgeIdx : nextIdx;
+    const oldY = poly[movingIdx].y;
+    const newY = roundCoord(oldY + delta);
+    const adjIdx = movingIdx === nextIdx ? (nextIdx + 1) % n : (edgeIdx - 1 + n) % n;
+
+    // Try preserving 90° corner if adjacent edge is horizontal
+    if (adjIdx !== otherIdx && Math.abs(poly[adjIdx].y - oldY) <= 1e-3) {
+      const orthoCandidate = poly.map((p, idx) =>
+        idx === movingIdx || idx === adjIdx ? { ...p, y: newY } : { ...p }
+      );
+      if (isValidSimplePolygon(orthoCandidate)) return normalizeCCW(orthoCandidate);
+    }
+
+    const singleCandidate = poly.map((p, idx) =>
+      idx === movingIdx ? { ...p, y: newY } : { ...p }
+    );
+    return isValidSimplePolygon(singleCandidate) ? normalizeCCW(singleCandidate) : null;
+  }
+
+  // Diagonal / sloped edge: extend or retract endpoint B along edge direction
+  const ux = dx / curLen;
+  const uy = dy / curLen;
+  const candB = poly.map((p, idx) =>
+    idx === nextIdx
+      ? { x: roundCoord(a.x + ux * newLengthMm), y: roundCoord(a.y + uy * newLengthMm) }
+      : { ...p }
+  );
+  if (isValidSimplePolygon(candB)) return normalizeCCW(candB);
+
+  const candA = poly.map((p, idx) =>
+    idx === edgeIdx
+      ? { x: roundCoord(b.x - ux * newLengthMm), y: roundCoord(b.y - uy * newLengthMm) }
+      : { ...p }
+  );
+  return isValidSimplePolygon(candA) ? normalizeCCW(candA) : null;
+}

@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Edges, Html } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { edgeLength, isValidSimplePolygon } from '../../domain/polygon';
+import { edgeLength, isValidSimplePolygon, resizePolygonEdge } from '../../domain/polygon';
 import { WALL_THICKNESS_MM, type Point2D } from '../../domain/types';
-import { formatLength } from '../../domain/units';
+import { displayToMm, formatLength, mmToDisplay } from '../../domain/units';
 import { useProjectStore } from '../../store/useProjectStore';
 import { useUiStore } from '../../store/useUiStore';
 
@@ -31,6 +31,8 @@ export function WallScene({ onDragChange }: WallSceneProps) {
   const [draggingVertexIdx, setDraggingVertexIdx] = useState<number | null>(null);
   const [draftPolygon, setDraftPolygon] = useState<Point2D[] | null>(null);
   const [draftInvalid, setDraftInvalid] = useState(false);
+  const [editingEdgeIdx, setEditingEdgeIdx] = useState<number | null>(null);
+  const [editingEdgeValue, setEditingEdgeValue] = useState('');
   const wallPointerDownRef = useRef(false);
 
   const activePoly = draftPolygon ?? wallPolygon;
@@ -121,6 +123,22 @@ export function WallScene({ onDragChange }: WallSceneProps) {
     }
   };
 
+  const commitEdgeLengthEdit = (edgeIdx: number) => {
+    const parsed = Number.parseFloat(editingEdgeValue);
+    setEditingEdgeIdx(null);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      showToast('Enter a positive dimension value.');
+      return;
+    }
+    const newLenMm = displayToMm(parsed, displayUnit);
+    const updated = resizePolygonEdge(wallPolygon, edgeIdx, newLenMm);
+    if (!updated) {
+      showToast('Dimension is too small or would create a self-intersecting wall.');
+      return;
+    }
+    setWallPolygon(updated);
+  };
+
   const isWallEdit = activeTool === 'wall-edit';
   const showDimensions = isWallEdit || viewMode === '2d';
 
@@ -195,11 +213,52 @@ export function WallScene({ onDragChange }: WallSceneProps) {
                 zIndexRange={[20, 0]}
                 style={{ pointerEvents: 'none' }}
               >
-                <div
-                  style={{ transform: `translate(${tx}%, ${ty}%)` }}
-                  className="pointer-events-none select-none whitespace-nowrap rounded bg-slate-900/90 px-1.5 py-0.5 text-[10px] font-mono font-medium text-sky-200 ring-1 ring-slate-700/80 shadow"
-                >
-                  {formatLength(len, displayUnit)}
+                <div style={{ transform: `translate(${tx}%, ${ty}%)` }}>
+                  {editingEdgeIdx === i ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        commitEdgeLengthEdit(i);
+                      }}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                      className="pointer-events-auto flex items-center gap-1 rounded bg-slate-950 px-1.5 py-0.5 text-[10px] font-mono text-sky-100 ring-2 ring-sky-400 shadow-lg"
+                    >
+                      <input
+                        type="number"
+                        step="any"
+                        autoFocus
+                        value={editingEdgeValue}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) => setEditingEdgeValue(e.target.value)}
+                        onBlur={() => commitEdgeLengthEdit(i)}
+                        onKeyDown={(e) => {
+                          e.stopPropagation();
+                          if (e.key === 'Escape') {
+                            e.preventDefault();
+                            setEditingEdgeIdx(null);
+                          }
+                        }}
+                        className="w-16 bg-transparent text-right text-[10px] font-mono text-white focus:outline-none"
+                      />
+                      <span className="text-slate-400">{displayUnit}</span>
+                    </form>
+                  ) : (
+                    <div
+                      title="Double-click to edit dimension"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        const val = mmToDisplay(len, displayUnit);
+                        setEditingEdgeValue(String(Number(val.toFixed(displayUnit === 'mm' ? 1 : 2))));
+                        setEditingEdgeIdx(i);
+                      }}
+                      className="pointer-events-auto cursor-text select-none whitespace-nowrap rounded bg-slate-900/90 px-1.5 py-0.5 text-[10px] font-mono font-medium text-sky-200 ring-1 ring-slate-700/80 shadow transition hover:bg-slate-800 hover:ring-sky-400"
+                    >
+                      {formatLength(len, displayUnit)}
+                    </div>
+                  )}
                 </div>
               </Html>
 
