@@ -37,6 +37,7 @@ import { disposeCustomAssetGeometry } from '../../geometry/meshLoader';
 import { deleteMeshBinary } from '../../storage/db';
 import { useProjectStore } from '../../store/useProjectStore';
 import { useUiStore, type SidebarTab } from '../../store/useUiStore';
+import { PartPreviewThumbnail } from './PartPreviewThumbnail';
 
 const PRINTER_BEDS = [
   { label: '180×180 mm (A1 Mini)', widthMm: 180, heightMm: 180 },
@@ -621,15 +622,29 @@ export function LeftSidebar() {
             {/* Active Part Parameter Configurator */}
             {activeCatalogDef && (
               <div className="space-y-2 rounded-md bg-slate-900/90 p-2.5 ring-1 ring-sky-500/40">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-sky-300">{activeCatalogDef.name}</span>
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
-                    {activeCatalogDef.attachmentMode === 'peghole'
-                      ? '+12.5mm Peg'
-                      : activeCatalogDef.attachmentMode === 'shell-child'
-                        ? `Shell ${activeCatalogDef.childSlot}`
-                        : '25mm MU'}
-                  </span>
+                <div className="flex items-center gap-2.5">
+                  <PartPreviewThumbnail
+                    kind={activeCatalogDef.kind}
+                    params={componentPreset.params}
+                    colorHex={activeComponentColorHex}
+                    alt={`${activeCatalogDef.name} preview`}
+                    selected
+                    className="h-12 w-12"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold text-sky-300">
+                      {activeCatalogDef.name}
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1.5">
+                      <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+                        {activeCatalogDef.attachmentMode === 'peghole'
+                          ? '+12.5mm Peg'
+                          : activeCatalogDef.attachmentMode === 'shell-child'
+                            ? `Shell ${activeCatalogDef.childSlot}`
+                            : '25mm MU'}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
                 {/* LU dimensions */}
@@ -851,7 +866,7 @@ export function LeftSidebar() {
             )}
 
             {/* Catalog List */}
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               {catalogItems.map((item) => {
                 const isSelected = componentPreset.kind === item.kind;
                 return (
@@ -859,33 +874,43 @@ export function LeftSidebar() {
                     key={item.kind}
                     type="button"
                     onClick={() => setComponentPreset(item.kind, { ...item.defaultParams })}
-                    className={`w-full rounded-md p-2 text-left transition ring-1 ${
+                    className={`flex w-full items-center gap-2.5 rounded-md p-2 text-left transition ring-1 ${
                       isSelected
                         ? 'bg-sky-950/70 text-sky-100 ring-sky-500/70'
                         : 'bg-slate-900/70 text-slate-200 ring-slate-800 hover:bg-slate-800/80'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-medium">{item.name}</span>
-                      <span
-                        className={`rounded px-1.5 py-0.5 text-[9px] font-medium uppercase ${
-                          item.attachmentMode === 'peghole'
-                            ? 'bg-purple-950 text-purple-300'
+                    <PartPreviewThumbnail
+                      kind={item.kind}
+                      params={isSelected ? componentPreset.params : item.defaultParams}
+                      colorHex={activeComponentColorHex}
+                      alt={`${item.name} 3D preview`}
+                      selected={isSelected}
+                      className="h-14 w-14"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate font-medium">{item.name}</span>
+                        <span
+                          className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-medium uppercase ${
+                            item.attachmentMode === 'peghole'
+                              ? 'bg-purple-950 text-purple-300'
+                              : item.attachmentMode === 'shell-child'
+                                ? 'bg-emerald-950 text-emerald-300'
+                                : 'bg-slate-800 text-slate-300'
+                          }`}
+                        >
+                          {item.attachmentMode === 'peghole'
+                            ? 'Peg'
                             : item.attachmentMode === 'shell-child'
-                              ? 'bg-emerald-950 text-emerald-300'
-                              : 'bg-slate-800 text-slate-300'
-                        }`}
-                      >
-                        {item.attachmentMode === 'peghole'
-                          ? 'Peg'
-                          : item.attachmentMode === 'shell-child'
-                            ? item.childSlot
-                            : 'MU'}
-                      </span>
+                              ? item.childSlot
+                              : 'MU'}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 line-clamp-2 text-[10px] text-slate-400">
+                        {item.description}
+                      </p>
                     </div>
-                    <p className="mt-0.5 line-clamp-2 text-[10px] text-slate-400">
-                      {item.description}
-                    </p>
                   </button>
                 );
               })}
@@ -928,9 +953,16 @@ export function LeftSidebar() {
                           : 'bg-slate-900 ring-slate-800'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-1">
-                        <div>
-                          <div className="font-semibold text-slate-100">{asset.name}</div>
+                      <div className="flex items-center gap-2.5">
+                        <PartPreviewThumbnail
+                          customAsset={asset}
+                          colorHex={activeComponentColorHex}
+                          alt={`${asset.name} 3D preview`}
+                          selected={isSelected}
+                          className="h-14 w-14"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate font-semibold text-slate-100">{asset.name}</div>
                           <div className="text-[10px] font-mono text-slate-400">
                             {formatLength(asset.boundsMm[0], doc.displayUnit, 0)} ×{' '}
                             {formatLength(asset.boundsMm[1], doc.displayUnit, 0)} ×{' '}
