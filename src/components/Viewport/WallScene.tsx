@@ -175,22 +175,30 @@ export function WallScene({ onDragChange }: WallSceneProps) {
           const len = edgeLength(a, b);
           const mx = (a.x + b.x) / 2;
           const my = (a.y + b.y) / 2;
-          // Outward normal for CCW polygon
+          // Outward unit normal for CCW polygon
           const dx = b.x - a.x;
           const dy = b.y - a.y;
           const normLen = Math.hypot(dx, dy) || 1;
-          const ox = (dy / normLen) * 32;
-          const oy = (-dx / normLen) * 32;
+          const nx = dy / normLen;
+          const ny = -dx / normLen;
+          const ox = nx * 26;
+          const oy = ny * 26;
+          // Anchor label strictly outside the edge along its outward normal so it never overlaps midpoint handles
+          const tx = (-0.5 + nx * 0.5) * 100;
+          const ty = (-0.5 - ny * 0.5) * 100;
 
           return (
             <group key={`edge-${i}`}>
               <Html
                 position={[mx + ox, my + oy, 6]}
-                center
+                wrapperClass="pointer-events-none select-none"
                 zIndexRange={[20, 0]}
                 style={{ pointerEvents: 'none' }}
               >
-                <div className="whitespace-nowrap rounded bg-slate-900/90 px-1.5 py-0.5 text-[10px] font-mono font-medium text-sky-200 ring-1 ring-slate-700/80 shadow">
+                <div
+                  style={{ transform: `translate(${tx}%, ${ty}%)` }}
+                  className="pointer-events-none select-none whitespace-nowrap rounded bg-slate-900/90 px-1.5 py-0.5 text-[10px] font-mono font-medium text-sky-200 ring-1 ring-slate-700/80 shadow"
+                >
                   {formatLength(len, displayUnit)}
                 </div>
               </Html>
@@ -198,13 +206,16 @@ export function WallScene({ onDragChange }: WallSceneProps) {
               {/* Clickable midpoint handle to insert a new vertex */}
               {isWallEdit && (
                 <mesh
-                  position={[mx, my, 4]}
+                  position={[mx, my, 8]}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                  }}
                   onClick={(e) => {
                     e.stopPropagation();
                     handleInsertVertex(i);
                   }}
                 >
-                  <circleGeometry args={[10, 16]} />
+                  <circleGeometry args={[12, 16]} />
                   <meshBasicMaterial color="#0ea5e9" />
                 </mesh>
               )}
@@ -272,7 +283,13 @@ export function WallScene({ onDragChange }: WallSceneProps) {
               />
               <Edges color={isSelected ? '#fef08a' : '#fca5a5'} />
             </mesh>
-            <Html position={[0, 0, depth / 2 + 2]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+            <Html
+              position={[0, 0, depth / 2 + 2]}
+              center
+              wrapperClass="pointer-events-none select-none"
+              zIndexRange={[20, 0]}
+              style={{ pointerEvents: 'none' }}
+            >
               <div className="whitespace-nowrap rounded bg-rose-950/90 px-1.5 py-0.5 text-[10px] font-medium text-rose-200 ring-1 ring-rose-500/60">
                 {obs.label}
               </div>
@@ -321,6 +338,7 @@ export function WallScene({ onDragChange }: WallSceneProps) {
             <Html
               position={[0, ref.heightMm / 2 + 12, 0]}
               center
+              wrapperClass="pointer-events-none select-none"
               zIndexRange={[20, 0]}
               style={{ pointerEvents: 'none' }}
             >

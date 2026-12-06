@@ -278,6 +278,7 @@ export function ComponentsLayer({ validationMap, onDragChange }: ComponentsLayer
             <Html
               position={[0, 0, sp.size[2] / 2 + 2]}
               center
+              wrapperClass="pointer-events-none select-none"
               zIndexRange={[20, 0]}
               style={{ pointerEvents: 'none' }}
             >

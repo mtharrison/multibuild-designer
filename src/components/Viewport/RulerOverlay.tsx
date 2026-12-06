@@ -38,7 +38,13 @@ export function RulerOverlay() {
             color="#22d3ee"
             lineWidth={2.5}
           />
-          <Html position={mid} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+          <Html
+            position={mid}
+            center
+            wrapperClass="pointer-events-none select-none"
+            zIndexRange={[20, 0]}
+            style={{ pointerEvents: 'none' }}
+          >
             <div className="whitespace-nowrap rounded-md bg-slate-950/95 px-2.5 py-1 text-[11px] font-mono text-cyan-200 shadow-lg ring-1 ring-cyan-500/60">
               <div className="font-bold text-cyan-100">{formatLength(total, displayUnit)}</div>
               <div className="text-[10px] text-slate-300">
