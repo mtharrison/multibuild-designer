@@ -15,7 +15,9 @@ import { FILAMENT_PALETTE } from '../../domain/filamentPalette';
 import {
   createLShapedWall,
   createRectangularWall,
+  createRectPolygonAt,
   createSlopedWall,
+  getPolygonBounds,
 } from '../../domain/polygon';
 import type {
   BeamShape,
@@ -51,8 +53,6 @@ export function LeftSidebar() {
   const setPrinterBed = useProjectStore((s) => s.setPrinterBed);
   const addObstacle = useProjectStore((s) => s.addObstacle);
   const deleteObstacle = useProjectStore((s) => s.deleteObstacle);
-  const addReferenceObject = useProjectStore((s) => s.addReferenceObject);
-  const deleteReferenceObject = useProjectStore((s) => s.deleteReferenceObject);
   const deleteCustomAsset = useProjectStore((s) => s.deleteCustomAsset);
 
   const sidebarTab = useUiStore((s) => s.sidebarTab);
@@ -213,190 +213,60 @@ export function LeftSidebar() {
               </div>
             </section>
 
-            {/* Keep-out Obstacles */}
+            {/* Keep-out Obstacles (Polygon Editor) */}
             <section className="space-y-2 border-t border-slate-800 pt-3">
-              <h3 className="font-semibold text-slate-300">Wall Keep-Out Obstacles</h3>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const id = addObstacle({
-                      label: 'Power Outlet',
-                      kind: 'outlet',
-                      xMm: 220,
-                      yMm: 140,
-                      widthMm: 80,
-                      heightMm: 120,
-                      depthMm: 12,
-                    });
-                    setSelection([id], 'obstacle');
-                  }}
-                  className="flex items-center justify-center gap-1 rounded bg-rose-950/70 px-2 py-1.5 text-rose-200 ring-1 ring-rose-500/40 hover:bg-rose-900/70"
-                >
-                  <Plus className="h-3 w-3" /> Outlet
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const id = addObstacle({
-                      label: 'Light Switch',
-                      kind: 'switch',
-                      xMm: 120,
-                      yMm: 350,
-                      widthMm: 75,
-                      heightMm: 115,
-                      depthMm: 15,
-                    });
-                    setSelection([id], 'obstacle');
-                  }}
-                  className="flex items-center justify-center gap-1 rounded bg-rose-950/70 px-2 py-1.5 text-rose-200 ring-1 ring-rose-500/40 hover:bg-rose-900/70"
-                >
-                  <Plus className="h-3 w-3" /> Switch
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const id = addObstacle({
-                      label: 'Window',
-                      kind: 'window',
-                      xMm: 800,
-                      yMm: 350,
-                      widthMm: 450,
-                      heightMm: 450,
-                      depthMm: 0,
-                    });
-                    setSelection([id], 'obstacle');
-                  }}
-                  className="flex items-center justify-center gap-1 rounded bg-rose-950/70 px-2 py-1.5 text-rose-200 ring-1 ring-rose-500/40 hover:bg-rose-900/70"
-                >
-                  <Plus className="h-3 w-3" /> Window
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const id = addObstacle({
-                      label: 'Vent',
-                      kind: 'vent',
-                      xMm: 500,
-                      yMm: 650,
-                      widthMm: 220,
-                      heightMm: 140,
-                      depthMm: 15,
-                    });
-                    setSelection([id], 'obstacle');
-                  }}
-                  className="flex items-center justify-center gap-1 rounded bg-rose-950/70 px-2 py-1.5 text-rose-200 ring-1 ring-rose-500/40 hover:bg-rose-900/70"
-                >
-                  <Plus className="h-3 w-3" /> Vent
-                </button>
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold text-slate-300">Keep-Out Obstacles</h3>
+                <span className="text-[10px] text-slate-500">{doc.obstacles.length}</span>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const bounds = getPolygonBounds(doc.wallPolygon);
+                  const w = 120;
+                  const h = 120;
+                  const x = Math.round(((bounds.minX + bounds.maxX) / 2 - w / 2) / 10) * 10;
+                  const y = Math.round(((bounds.minY + bounds.maxY) / 2 - h / 2) / 10) * 10;
+                  const id = addObstacle({
+                    label: `Obstacle ${doc.obstacles.length + 1}`,
+                    polygon: createRectPolygonAt(x, y, w, h),
+                    depthMm: 10,
+                  });
+                  setViewMode('2d');
+                  setActiveTool('select');
+                  setSelection([id], 'obstacle');
+                }}
+                className="flex w-full items-center justify-center gap-1.5 rounded-md bg-rose-950/75 py-2 font-medium text-rose-100 ring-1 ring-rose-500/50 hover:bg-rose-900/75"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add Obstacle
+              </button>
+              <p className="text-[10px] text-slate-400">
+                Adds a rectangle keep-out zone. Select any obstacle to drag its body, reshape corners,
+                insert vertices, or double-click edge dimensions.
+              </p>
               {doc.obstacles.length > 0 && (
                 <div className="space-y-1">
                   {doc.obstacles.map((o) => (
                     <div
                       key={o.id}
-                      onClick={() => setSelection([o.id], 'obstacle')}
+                      onClick={() => {
+                        setViewMode('2d');
+                        setActiveTool('select');
+                        setSelection([o.id], 'obstacle');
+                      }}
                       className="flex cursor-pointer items-center justify-between rounded bg-slate-900 px-2 py-1.5 hover:bg-slate-800"
                     >
-                      <span className="truncate font-medium">{o.label}</span>
+                      <div className="min-w-0">
+                        <div className="truncate font-medium">{o.label}</div>
+                        <div className="text-[10px] text-slate-500">
+                          {o.polygon.length} vertices
+                        </div>
+                      </div>
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           deleteObstacle(o.id);
-                        }}
-                        className="text-slate-500 hover:text-rose-400"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {/* 3D Reference Furniture */}
-            <section className="space-y-2 border-t border-slate-800 pt-3">
-              <h3 className="font-semibold text-slate-300">3D Reference Furniture</h3>
-              <div className="grid grid-cols-3 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const id = addReferenceObject({
-                      label: 'Desk Surface',
-                      kind: 'desk',
-                      xMm: 0,
-                      yMm: -40,
-                      zMm: 0,
-                      widthMm: 1400,
-                      heightMm: 40,
-                      depthMm: 650,
-                      colorHex: '#785A40',
-                    });
-                    setSelection([id], 'reference');
-                    setViewMode('3d');
-                  }}
-                  className="rounded bg-slate-800 px-2 py-1.5 font-medium hover:bg-slate-700"
-                >
-                  + Desk
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const id = addReferenceObject({
-                      label: 'Monitor',
-                      kind: 'monitor',
-                      xMm: 350,
-                      yMm: 110,
-                      zMm: 150,
-                      widthMm: 620,
-                      heightMm: 380,
-                      depthMm: 45,
-                      colorHex: '#1E293B',
-                    });
-                    setSelection([id], 'reference');
-                    setViewMode('3d');
-                  }}
-                  className="rounded bg-slate-800 px-2 py-1.5 font-medium hover:bg-slate-700"
-                >
-                  + Monitor
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const id = addReferenceObject({
-                      label: 'Workbench',
-                      kind: 'workbench',
-                      xMm: 0,
-                      yMm: -60,
-                      zMm: 0,
-                      widthMm: 1400,
-                      heightMm: 60,
-                      depthMm: 750,
-                      colorHex: '#926F4B',
-                    });
-                    setSelection([id], 'reference');
-                    setViewMode('3d');
-                  }}
-                  className="rounded bg-slate-800 px-2 py-1.5 font-medium hover:bg-slate-700"
-                >
-                  + Bench
-                </button>
-              </div>
-              {doc.referenceObjects.length > 0 && (
-                <div className="space-y-1">
-                  {doc.referenceObjects.map((r) => (
-                    <div
-                      key={r.id}
-                      onClick={() => setSelection([r.id], 'reference')}
-                      className="flex cursor-pointer items-center justify-between rounded bg-slate-900 px-2 py-1.5 hover:bg-slate-800"
-                    >
-                      <span className="truncate font-medium">{r.label}</span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteReferenceObject(r.id);
                         }}
                         className="text-slate-500 hover:text-rose-400"
                       >

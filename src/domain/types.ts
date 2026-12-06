@@ -67,32 +67,11 @@ export interface PrinterBedConfig {
   label: string;
 }
 
-export type ObstacleKind = 'outlet' | 'switch' | 'window' | 'vent' | 'custom';
-
 export interface WallObstacle {
   id: string;
   label: string;
-  kind: ObstacleKind;
-  xMm: number;
-  yMm: number;
-  widthMm: number;
-  heightMm: number;
+  polygon: Point2D[];
   depthMm: number;
-}
-
-export type ReferenceObjectKind = 'desk' | 'monitor' | 'workbench' | 'custom';
-
-export interface ReferenceObject {
-  id: string;
-  label: string;
-  kind: ReferenceObjectKind;
-  xMm: number;
-  yMm: number;
-  zMm: number; // Distance in front of wall plane (Z=0) to back face of reference object
-  widthMm: number;
-  heightMm: number;
-  depthMm: number; // Extent forward along +Z
-  colorHex: string;
 }
 
 export interface Layer {
@@ -233,7 +212,6 @@ export interface ProjectDocument {
   mountConfig: MountConfig;
   gridOriginMm: Point2D;
   obstacles: WallObstacle[];
-  referenceObjects: ReferenceObject[];
   layers: Layer[];
   plates: Plate[];
   components: PlacedComponent[];
@@ -248,7 +226,6 @@ export type ValidationCode =
   | 'plate-obstacle'
   | 'plate-printer-bed'
   | 'component-collision'
-  | 'component-reference-collision'
   | 'component-obstacle'
   | 'component-unsupported'
   | 'drawer-collision';

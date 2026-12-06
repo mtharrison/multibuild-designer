@@ -101,8 +101,6 @@ export default function App() {
         const store = useProjectStore.getState();
         if (selectedEntityKind === 'obstacle') {
           selectedIds.forEach((id) => store.deleteObstacle(id));
-        } else if (selectedEntityKind === 'reference') {
-          selectedIds.forEach((id) => store.deleteReferenceObject(id));
         } else {
           store.deletePlates(selectedIds);
           store.deleteComponents(selectedIds);

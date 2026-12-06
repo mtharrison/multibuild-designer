@@ -290,6 +290,85 @@ export function rectInsidePolygon(
   return true;
 }
 
+export function createRectPolygonAt(
+  x: number,
+  y: number,
+  widthMm: number,
+  heightMm: number
+): Point2D[] {
+  const w = Math.max(20, widthMm);
+  const h = Math.max(20, heightMm);
+  return [
+    { x, y },
+    { x: x + w, y },
+    { x: x + w, y: y + h },
+    { x, y: y + h },
+  ];
+}
+
+/**
+ * Checks whether an axis-aligned rectangle overlaps a simple 2D polygon (with small inset tolerance
+ * so flush-touching edges do not trigger false positives).
+ */
+export function rectOverlapsPolygon(
+  rect: { x: number; y: number; width: number; height: number },
+  poly: Point2D[],
+  eps = 0.25
+): boolean {
+  if (poly.length < 3 || rect.width <= eps * 2 || rect.height <= eps * 2) return false;
+
+  // Fast AABB reject
+  const b = getPolygonBounds(poly);
+  if (
+    rect.x + rect.width - eps <= b.minX ||
+    rect.x + eps >= b.maxX ||
+    rect.y + rect.height - eps <= b.minY ||
+    rect.y + eps >= b.maxY
+  ) {
+    return false;
+  }
+
+  const x0 = rect.x + eps;
+  const y0 = rect.y + eps;
+  const x1 = rect.x + rect.width - eps;
+  const y1 = rect.y + rect.height - eps;
+
+  const corners: Point2D[] = [
+    { x: x0, y: y0 },
+    { x: x1, y: y0 },
+    { x: x1, y: y1 },
+    { x: x0, y: y1 },
+  ];
+
+  // 1. Any corner or center of rect inside polygon
+  const samples: Point2D[] = [...corners, { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }];
+  for (const pt of samples) {
+    if (pointInPolygon(pt, poly)) return true;
+  }
+
+  // 2. Any vertex of polygon strictly inside rect
+  for (const v of poly) {
+    if (v.x > x0 && v.x < x1 && v.y > y0 && v.y < y1) return true;
+  }
+
+  // 3. Any edge of rect intersects any edge of polygon
+  const rectEdges: [Point2D, Point2D][] = [
+    [corners[0], corners[1]],
+    [corners[1], corners[2]],
+    [corners[2], corners[3]],
+    [corners[3], corners[0]],
+  ];
+  for (let i = 0; i < poly.length; i++) {
+    const p1 = poly[i];
+    const p2 = poly[(i + 1) % poly.length];
+    for (const [r1, r2] of rectEdges) {
+      if (segmentsProperlyIntersect(r1, r2, p1, p2)) return true;
+    }
+  }
+
+  return false;
+}
+
 export function edgeLength(a: Point2D, b: Point2D): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }

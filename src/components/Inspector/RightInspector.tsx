@@ -17,7 +17,7 @@ import {
 import { getCatalogItem, isDrawerKind, isShellParentKind } from '../../domain/catalog';
 import { FILAMENT_PALETTE, getFilamentName } from '../../domain/filamentPalette';
 import { computeEffectivePlateRoles, PLATE_ROLE_LABELS } from '../../domain/plateRoles';
-import { polygonArea } from '../../domain/polygon';
+import { createRectPolygonAt, getPolygonBounds, polygonArea } from '../../domain/polygon';
 import type {
   BuildStatus,
   PlateOuterShape,
@@ -25,7 +25,7 @@ import type {
   PlateStyle,
   ShellWallStyle,
 } from '../../domain/types';
-import { displayToMm, formatArea, mmToDisplay } from '../../domain/units';
+import { displayToMm, formatArea, formatLength, mmToDisplay } from '../../domain/units';
 import { getAllValidationIssues, validateProject } from '../../domain/validation';
 import { useProjectStore } from '../../store/useProjectStore';
 import { useUiStore } from '../../store/useUiStore';
@@ -46,9 +46,8 @@ export function RightInspector() {
   const assignItemsBuildStatus = useProjectStore((s) => s.assignItemsBuildStatus);
   const assignItemsLayer = useProjectStore((s) => s.assignItemsLayer);
   const updateObstacle = useProjectStore((s) => s.updateObstacle);
+  const setObstaclePolygon = useProjectStore((s) => s.setObstaclePolygon);
   const deleteObstacle = useProjectStore((s) => s.deleteObstacle);
-  const updateReferenceObject = useProjectStore((s) => s.updateReferenceObject);
-  const deleteReferenceObject = useProjectStore((s) => s.deleteReferenceObject);
   const addLayer = useProjectStore((s) => s.addLayer);
   const updateLayer = useProjectStore((s) => s.updateLayer);
   const reorderLayer = useProjectStore((s) => s.reorderLayer);
@@ -77,10 +76,6 @@ export function RightInspector() {
   const selectedComps = doc.components.filter((c) => selectedIds.includes(c.id));
   const selectedObstacle =
     selectedIds.length === 1 ? doc.obstacles.find((o) => o.id === selectedIds[0]) : undefined;
-  const selectedRef =
-    selectedIds.length === 1
-      ? doc.referenceObjects.find((r) => r.id === selectedIds[0])
-      : undefined;
 
   const singlePlate =
     selectedPlates.length === 1 && selectedComps.length === 0 ? selectedPlates[0] : undefined;
@@ -705,113 +700,90 @@ export function RightInspector() {
           );
         })()}
 
-        {/* Obstacle Inspector */}
-        {selectedObstacle && (
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-rose-300">Keep-Out Obstacle</span>
-              <button
-                type="button"
-                onClick={() => {
-                  deleteObstacle(selectedObstacle.id);
-                  clearSelection();
-                }}
-                className="rounded bg-slate-800 p-1 text-rose-300 hover:bg-rose-950"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <input
-              type="text"
-              value={selectedObstacle.label}
-              onChange={(e) => updateObstacle(selectedObstacle.id, { label: e.target.value })}
-              className="w-full rounded bg-slate-900 px-2 py-1 ring-1 ring-slate-700"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              {(
-                [
-                  ['xMm', 'X'],
-                  ['yMm', 'Y'],
-                  ['widthMm', 'Width'],
-                  ['heightMm', 'Height'],
-                  ['depthMm', 'Depth'],
-                ] as const
-              ).map(([field, label]) => (
-                <label key={field} className="space-y-0.5">
-                  <span className="text-[10px] text-slate-400">
-                    {label} ({doc.displayUnit})
-                  </span>
-                  <input
-                    type="number"
-                    value={Number(mmToDisplay(selectedObstacle[field], doc.displayUnit).toFixed(1))}
-                    onChange={(e) =>
-                      updateObstacle(selectedObstacle.id, {
-                        [field]: displayToMm(Number(e.target.value) || 0, doc.displayUnit),
-                      })
-                    }
-                    className="w-full rounded bg-slate-900 px-2 py-1 font-mono ring-1 ring-slate-700"
-                  />
-                </label>
-              ))}
-            </div>
-          </div>
-        )}
+        {/* Obstacle Polygon Inspector */}
+        {selectedObstacle && (() => {
+          const b = getPolygonBounds(selectedObstacle.polygon);
+          return (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-rose-300">Keep-Out Obstacle</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    deleteObstacle(selectedObstacle.id);
+                    clearSelection();
+                  }}
+                  className="rounded bg-slate-800 p-1 text-rose-300 hover:bg-rose-950"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <label className="block space-y-0.5">
+                <span className="text-[10px] text-slate-400">Label</span>
+                <input
+                  type="text"
+                  value={selectedObstacle.label}
+                  onChange={(e) => updateObstacle(selectedObstacle.id, { label: e.target.value })}
+                  className="w-full rounded bg-slate-900 px-2 py-1 ring-1 ring-slate-700"
+                />
+              </label>
+              <label className="block space-y-0.5">
+                <span className="text-[10px] text-slate-400">
+                  Depth from Wall ({doc.displayUnit})
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  value={Number(mmToDisplay(selectedObstacle.depthMm, doc.displayUnit).toFixed(1))}
+                  onChange={(e) =>
+                    updateObstacle(selectedObstacle.id, {
+                      depthMm: Math.max(0, displayToMm(Number(e.target.value) || 0, doc.displayUnit)),
+                    })
+                  }
+                  className="w-full rounded bg-slate-900 px-2 py-1 font-mono ring-1 ring-slate-700"
+                />
+              </label>
 
-        {/* Reference Furniture Inspector */}
-        {selectedRef && (
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-200">3D Reference Object</span>
+              <div className="grid grid-cols-2 gap-2 rounded bg-slate-900 p-2 text-[11px] ring-1 ring-slate-800">
+                <div>
+                  <div className="text-[10px] text-slate-400">Bounds</div>
+                  <div className="font-mono text-slate-200">
+                    {formatLength(b.width, doc.displayUnit, 0)} ×{' '}
+                    {formatLength(b.height, doc.displayUnit, 0)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-400">Area · Vertices</div>
+                  <div className="font-mono text-slate-200">
+                    {formatArea(polygonArea(selectedObstacle.polygon), doc.displayUnit)} ·{' '}
+                    {selectedObstacle.polygon.length}
+                  </div>
+                </div>
+              </div>
+
               <button
                 type="button"
-                onClick={() => {
-                  deleteReferenceObject(selectedRef.id);
-                  clearSelection();
-                }}
-                className="rounded bg-slate-800 p-1 text-rose-300 hover:bg-rose-950"
+                onClick={() =>
+                  setObstaclePolygon(
+                    selectedObstacle.id,
+                    createRectPolygonAt(b.minX, b.minY, Math.max(40, b.width), Math.max(40, b.height))
+                  )
+                }
+                className="w-full rounded bg-slate-800 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                Reset to Rectangle
               </button>
+
+              <p className="text-[10px] leading-relaxed text-slate-400">
+                Drag corners to reshape · Click red midpoints to add vertex · Shift+Click corner to
+                remove · Double-click any edge label to type exact length · Drag body to move.
+              </p>
             </div>
-            <input
-              type="text"
-              value={selectedRef.label}
-              onChange={(e) => updateReferenceObject(selectedRef.id, { label: e.target.value })}
-              className="w-full rounded bg-slate-900 px-2 py-1 ring-1 ring-slate-700"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              {(
-                [
-                  ['xMm', 'X'],
-                  ['yMm', 'Y'],
-                  ['zMm', 'Wall Gap Z'],
-                  ['widthMm', 'Width'],
-                  ['heightMm', 'Height'],
-                  ['depthMm', 'Depth'],
-                ] as const
-              ).map(([field, label]) => (
-                <label key={field} className="space-y-0.5">
-                  <span className="text-[10px] text-slate-400">
-                    {label} ({doc.displayUnit})
-                  </span>
-                  <input
-                    type="number"
-                    value={Number(mmToDisplay(selectedRef[field], doc.displayUnit).toFixed(1))}
-                    onChange={(e) =>
-                      updateReferenceObject(selectedRef.id, {
-                        [field]: displayToMm(Number(e.target.value) || 0, doc.displayUnit),
-                      })
-                    }
-                    className="w-full rounded bg-slate-900 px-2 py-1 font-mono ring-1 ring-slate-700"
-                  />
-                </label>
-              ))}
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Empty Selection Summary */}
-        {!isMultiSelect && !singlePlate && !singleComp && !selectedObstacle && !selectedRef && (
+        {!isMultiSelect && !singlePlate && !singleComp && !selectedObstacle && (
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2 rounded-md bg-slate-900 p-2.5 ring-1 ring-slate-800">
               <div>

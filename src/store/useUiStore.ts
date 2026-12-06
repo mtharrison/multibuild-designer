@@ -48,7 +48,7 @@ export interface UiStoreState {
   showGrid: boolean;
 
   selectedIds: string[];
-  selectedEntityKind: 'plate' | 'component' | 'obstacle' | 'reference' | null;
+  selectedEntityKind: 'plate' | 'component' | 'obstacle' | null;
   activeLayerId: string;
   activePlateColorHex: string;
   activeComponentColorHex: string;
@@ -79,11 +79,11 @@ export interface UiStoreState {
 
   setSelection: (
     ids: string[],
-    kind?: 'plate' | 'component' | 'obstacle' | 'reference' | null
+    kind?: 'plate' | 'component' | 'obstacle' | null
   ) => void;
   toggleSelection: (
     id: string,
-    kind: 'plate' | 'component' | 'obstacle' | 'reference'
+    kind: 'plate' | 'component' | 'obstacle'
   ) => void;
   clearSelection: () => void;
 

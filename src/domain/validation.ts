@@ -1,5 +1,5 @@
 import { getCatalogItem, getComponentAttachmentMode, isDrawerKind } from './catalog';
-import { rectInsidePolygon } from './polygon';
+import { rectInsidePolygon, rectOverlapsPolygon } from './polygon';
 import {
   MU_MM,
   type AABB3D,
@@ -7,7 +7,6 @@ import {
   type PlacedComponent,
   type Plate,
   type ProjectDocument,
-  type ReferenceObject,
   type ValidationIssue,
   type ValidationMap,
   type WallObstacle,
@@ -34,17 +33,6 @@ export function getPlateRectMm(
     y: origin.y,
     width: plate.widthMu * MU_MM,
     height: plate.heightMu * MU_MM,
-  };
-}
-
-export function getReferenceObjectAABB(ref: ReferenceObject): AABB3D {
-  return {
-    minX: ref.xMm,
-    maxX: ref.xMm + ref.widthMm,
-    minY: ref.yMm,
-    maxY: ref.yMm + ref.heightMm,
-    minZ: ref.zMm,
-    maxZ: ref.zMm + ref.depthMm,
   };
 }
 
@@ -311,15 +299,9 @@ export function validateProject(doc: ProjectDocument): ValidationMap {
       });
     }
 
-    // 1c. Keep-out obstacle intersections
+    // 1c. Keep-out obstacle polygon intersections
     for (const obs of doc.obstacles) {
-      const obsRect = {
-        x: obs.xMm,
-        y: obs.yMm,
-        width: obs.widthMm,
-        height: obs.heightMm,
-      };
-      if (rectsOverlap2D(rect, obsRect)) {
+      if (rectOverlapsPolygon(rect, obs.polygon)) {
         addIssue(map, {
           id: `${p.id}:obstacle:${obs.id}`,
           entityId: p.id,
@@ -390,13 +372,7 @@ export function validateProject(doc: ProjectDocument): ValidationMap {
       height: sp.box.maxY - sp.box.minY,
     };
     for (const obs of doc.obstacles as WallObstacle[]) {
-      const obsRect = {
-        x: obs.xMm,
-        y: obs.yMm,
-        width: obs.widthMm,
-        height: obs.heightMm,
-      };
-      if (rectsOverlap2D(compRect2D, obsRect, COLLISION_EPS)) {
+      if (rectOverlapsPolygon(compRect2D, obs.polygon, COLLISION_EPS)) {
         addIssue(map, {
           id: `${c.id}:obstacle:${obs.id}`,
           entityId: c.id,
@@ -409,26 +385,8 @@ export function validateProject(doc: ProjectDocument): ValidationMap {
       }
     }
 
-    // 2c. 3D Reference furniture collisions (desk, monitor, workbench)
+    // 2c. Component-vs-component 3D AABB collisions (skipping parent-child lineage)
     const isOpenDrawer = isDrawerKind(c.kind) && (c.openRatio ?? 0) > 0.001;
-    for (const ref of doc.referenceObjects) {
-      const refBox = getReferenceObjectAABB(ref);
-      if (aabbIntersects3D(sp.box, refBox)) {
-        addIssue(map, {
-          id: `${c.id}:ref:${ref.id}`,
-          entityId: c.id,
-          entityType: 'component',
-          code: isOpenDrawer ? 'drawer-collision' : 'component-reference-collision',
-          severity: 'error',
-          message: isOpenDrawer
-            ? `Open drawer (${Math.round((c.openRatio ?? 0) * 100)}%) collides with "${ref.label}".`
-            : `Component collides in 3D space with "${ref.label}".`,
-          relatedIds: [ref.id],
-        });
-      }
-    }
-
-    // 2d. Component-vs-component 3D AABB collisions (skipping parent-child lineage)
     for (let j = i + 1; j < doc.components.length; j++) {
       const other = doc.components[j];
       const otherSp = spatials[other.id];

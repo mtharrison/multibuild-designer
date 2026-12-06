@@ -19,7 +19,6 @@ function makeSampleDoc(): ProjectDocument {
     },
     gridOriginMm: { x: 0, y: 0 },
     obstacles: [],
-    referenceObjects: [],
     layers: [
       { id: 'completed', name: 'Completed', visible: true, locked: false, ghost: false, order: 0 },
       { id: 'planned', name: 'Planned', visible: true, locked: false, ghost: true, order: 1 },

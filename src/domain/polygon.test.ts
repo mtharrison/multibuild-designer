@@ -11,6 +11,7 @@ import {
   pointInPolygon,
   polygonArea,
   rectInsidePolygon,
+  rectOverlapsPolygon,
   resizePolygonEdge,
   signedPolygonArea,
 } from './polygon';
@@ -108,5 +109,16 @@ describe('2D wall polygon geometry', () => {
     // Reject tiny/negative lengths
     expect(resizePolygonEdge(rect, 0, 10)).toBeNull();
     expect(resizePolygonEdge(rect, 0, -50)).toBeNull();
+  });
+
+  test('rectOverlapsPolygon handles concave L-shaped obstacle footprints accurately', () => {
+    // L-shaped obstacle: 200x200 at (0,0) with 100x100 top-right cutout (x:100..200, y:100..200 is open)
+    const lObs = createLShapedWall(200, 200, 100, 100);
+    // Plate sitting cleanly inside the open top-right cutout -> NO overlap
+    expect(rectOverlapsPolygon({ x: 105, y: 105, width: 90, height: 90 }, lObs)).toBe(false);
+    // Plate overlapping bottom-right arm of L -> overlap
+    expect(rectOverlapsPolygon({ x: 110, y: 50, width: 80, height: 80 }, lObs)).toBe(true);
+    // Plate far outside -> NO overlap
+    expect(rectOverlapsPolygon({ x: 300, y: 300, width: 100, height: 100 }, lObs)).toBe(false);
   });
 });

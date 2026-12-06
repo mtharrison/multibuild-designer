@@ -1,7 +1,12 @@
 import { create } from 'zustand';
 import { getCatalogItem } from '../domain/catalog';
 import { DEFAULT_COMPONENT_COLOR, DEFAULT_PLATE_COLOR } from '../domain/filamentPalette';
-import { createRectangularWall, isValidSimplePolygon, normalizeCCW } from '../domain/polygon';
+import {
+  createRectangularWall,
+  createRectPolygonAt,
+  isValidSimplePolygon,
+  normalizeCCW,
+} from '../domain/polygon';
 import type {
   BuildStatus,
   ComponentKind,
@@ -18,7 +23,6 @@ import type {
   Point2D,
   PrinterBedConfig,
   ProjectDocument,
-  ReferenceObject,
   ShellChildSlot,
   WallObstacle,
 } from '../domain/types';
@@ -53,7 +57,6 @@ export function createDefaultProject(): ProjectDocument {
     },
     gridOriginMm: { x: 50, y: 50 },
     obstacles: [],
-    referenceObjects: [],
     layers: [
       { id: 'completed', name: 'Completed', visible: true, locked: false, ghost: false, order: 0 },
       { id: 'planned', name: 'Planned', visible: true, locked: false, ghost: true, order: 1 },
@@ -113,18 +116,11 @@ export interface ProjectStoreState {
   setMountConfig: (patch: Partial<MountConfig>) => void;
   setGridOrigin: (origin: Point2D, opts?: MutationOptions) => void;
 
-  // Obstacles & Reference Objects
+  // Obstacles (polygon keep-out zones)
   addObstacle: (obs: Omit<WallObstacle, 'id'>) => string;
   updateObstacle: (id: string, patch: Partial<Omit<WallObstacle, 'id'>>, opts?: MutationOptions) => void;
+  setObstaclePolygon: (id: string, poly: Point2D[], opts?: MutationOptions) => boolean;
   deleteObstacle: (id: string) => void;
-
-  addReferenceObject: (ref: Omit<ReferenceObject, 'id'>) => string;
-  updateReferenceObject: (
-    id: string,
-    patch: Partial<Omit<ReferenceObject, 'id'>>,
-    opts?: MutationOptions
-  ) => void;
-  deleteReferenceObject: (id: string) => void;
 
   // Layers
   addLayer: (name: string) => string;
@@ -214,13 +210,46 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => {
     future: [],
     batchSnapshot: null,
 
-    loadDocument: (doc) =>
+    loadDocument: (doc) => {
+      // Gracefully migrate legacy rectangular obstacles (xMm/yMm/widthMm/heightMm) from prior IndexedDB saves
+      const migratedObstacles: WallObstacle[] = (doc.obstacles ?? []).map((raw) => {
+        const legacy = raw as WallObstacle & {
+          xMm?: number;
+          yMm?: number;
+          widthMm?: number;
+          heightMm?: number;
+        };
+        if (Array.isArray(legacy.polygon) && legacy.polygon.length >= 3) {
+          return {
+            id: legacy.id,
+            label: legacy.label || 'Obstacle',
+            polygon: normalizeCCW(legacy.polygon),
+            depthMm: legacy.depthMm ?? 10,
+          };
+        }
+        return {
+          id: legacy.id,
+          label: legacy.label || 'Obstacle',
+          polygon: createRectPolygonAt(
+            legacy.xMm ?? 200,
+            legacy.yMm ?? 200,
+            legacy.widthMm ?? 120,
+            legacy.heightMm ?? 120
+          ),
+          depthMm: legacy.depthMm ?? 10,
+        };
+      });
       set({
         past: [],
-        present: { ...doc, updatedAt: doc.updatedAt || Date.now() },
+        present: {
+          ...doc,
+          obstacles: migratedObstacles,
+          updatedAt: doc.updatedAt || Date.now(),
+        },
         future: [],
         batchSnapshot: null,
-      }),
+      });
+    },
 
     resetProject: () =>
       set({
@@ -302,9 +331,12 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => {
 
     addObstacle: (obs) => {
       const id = makeId('obs');
+      const poly = isValidSimplePolygon(obs.polygon)
+        ? normalizeCCW(obs.polygon)
+        : createRectPolygonAt(200, 200, 120, 120);
       commit((doc) => ({
         ...doc,
-        obstacles: [...doc.obstacles, { ...obs, id }],
+        obstacles: [...doc.obstacles, { ...obs, id, polygon: poly }],
       }));
       return id;
     },
@@ -318,36 +350,25 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => {
         opts
       ),
 
+    setObstaclePolygon: (id, poly, opts) => {
+      if (!isValidSimplePolygon(poly)) return false;
+      const normalized = normalizeCCW(poly);
+      commit(
+        (doc) => ({
+          ...doc,
+          obstacles: doc.obstacles.map((o) =>
+            o.id === id ? { ...o, polygon: normalized } : o
+          ),
+        }),
+        opts
+      );
+      return true;
+    },
+
     deleteObstacle: (id) =>
       commit((doc) => ({
         ...doc,
         obstacles: doc.obstacles.filter((o) => o.id !== id),
-      })),
-
-    addReferenceObject: (ref) => {
-      const id = makeId('ref');
-      commit((doc) => ({
-        ...doc,
-        referenceObjects: [...doc.referenceObjects, { ...ref, id }],
-      }));
-      return id;
-    },
-
-    updateReferenceObject: (id, patch, opts) =>
-      commit(
-        (doc) => ({
-          ...doc,
-          referenceObjects: doc.referenceObjects.map((r) =>
-            r.id === id ? { ...r, ...patch } : r
-          ),
-        }),
-        opts
-      ),
-
-    deleteReferenceObject: (id) =>
-      commit((doc) => ({
-        ...doc,
-        referenceObjects: doc.referenceObjects.filter((r) => r.id !== id),
       })),
 
     addLayer: (name) => {
