@@ -40,6 +40,8 @@ export function TopToolbar() {
   const setViewMode = useUiStore((s) => s.setViewMode);
   const activeTool = useUiStore((s) => s.activeTool);
   const setActiveTool = useUiStore((s) => s.setActiveTool);
+  const setSidebarTab = useUiStore((s) => s.setSidebarTab);
+  const selectedEntityKind = useUiStore((s) => s.selectedEntityKind);
   const showGrid = useUiStore((s) => s.showGrid);
   const setShowGrid = useUiStore((s) => s.setShowGrid);
   const statusVisualization = useUiStore((s) => s.statusVisualization);
@@ -164,7 +166,11 @@ export function TopToolbar() {
                 type="button"
                 onClick={() => {
                   setActiveTool(t.id);
-                  if (t.id === 'wall-edit') setViewMode('2d');
+                  if (t.id === 'wall-edit') {
+                    setViewMode('2d');
+                    setSidebarTab('wall');
+                    if (selectedEntityKind !== 'obstacle') clearSelection();
+                  }
                 }}
                 title={t.label}
                 className={`flex items-center gap-1 rounded px-2 py-1 font-medium transition ${

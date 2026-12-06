@@ -25,6 +25,8 @@ import { useProjectStore } from '../../store/useProjectStore';
 import { useUiStore } from '../../store/useUiStore';
 import { STATUS_COLORS } from './GridAndPlates';
 
+const NOOP_RAYCAST: THREE.Object3D['raycast'] = () => {};
+
 interface ComponentsLayerProps {
   validationMap: ValidationMap;
   onDragChange: (dragging: boolean) => void;
@@ -102,6 +104,7 @@ export function ComponentsLayer({ validationMap, onDragChange }: ComponentsLayer
   const layerMap = useMemo(() => new Map(doc.layers.map((l) => [l.id, l])), [doc.layers]);
   const spatials = useMemo(() => resolveAllComponentSpatials(doc), [doc]);
   const activePresetDef = getCatalogItem(componentPreset.kind);
+  const ignoreMultiBoardClicks = activeTool === 'wall-edit';
   const placingShellChild =
     activeTool === 'place-component' && activePresetDef?.attachmentMode === 'shell-child';
 
@@ -175,6 +178,7 @@ export function ComponentsLayer({ validationMap, onDragChange }: ComponentsLayer
       >
         <mesh
           geometry={geometry ?? undefined}
+          raycast={ignoreMultiBoardClicks ? NOOP_RAYCAST : THREE.Mesh.prototype.raycast}
           castShadow
           receiveShadow
           onPointerOver={(e) => {

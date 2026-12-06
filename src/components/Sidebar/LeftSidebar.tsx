@@ -57,9 +57,12 @@ export function LeftSidebar() {
 
   const sidebarTab = useUiStore((s) => s.sidebarTab);
   const setSidebarTab = useUiStore((s) => s.setSidebarTab);
+  const activeTool = useUiStore((s) => s.activeTool);
   const setActiveTool = useUiStore((s) => s.setActiveTool);
   const setViewMode = useUiStore((s) => s.setViewMode);
+  const selectedEntityKind = useUiStore((s) => s.selectedEntityKind);
   const setSelection = useUiStore((s) => s.setSelection);
+  const clearSelection = useUiStore((s) => s.clearSelection);
   const platePreset = useUiStore((s) => s.platePreset);
   const setPlatePreset = useUiStore((s) => s.setPlatePreset);
   const activePlateColorHex = useUiStore((s) => s.activePlateColorHex);
@@ -124,7 +127,15 @@ export function LeftSidebar() {
             <button
               key={t.id}
               type="button"
-              onClick={() => setSidebarTab(t.id)}
+              onClick={() => {
+                setSidebarTab(t.id);
+                if (t.id === 'wall') {
+                  setActiveTool('wall-edit');
+                  if (selectedEntityKind !== 'obstacle') clearSelection();
+                } else if (activeTool === 'wall-edit') {
+                  setActiveTool('select');
+                }
+              }}
               className={`flex flex-col items-center gap-0.5 rounded py-1.5 text-[11px] font-medium transition ${
                 active
                   ? 'bg-slate-800 text-sky-300 shadow-sm'
@@ -148,6 +159,7 @@ export function LeftSidebar() {
                 <button
                   type="button"
                   onClick={() => {
+                    clearSelection();
                     setViewMode('2d');
                     setActiveTool('wall-edit');
                   }}
@@ -233,7 +245,7 @@ export function LeftSidebar() {
                     depthMm: 10,
                   });
                   setViewMode('2d');
-                  setActiveTool('select');
+                  setActiveTool('wall-edit');
                   setSelection([id], 'obstacle');
                 }}
                 className="flex w-full items-center justify-center gap-1.5 rounded-md bg-rose-950/75 py-2 font-medium text-rose-100 ring-1 ring-rose-500/50 hover:bg-rose-900/75"
@@ -251,7 +263,7 @@ export function LeftSidebar() {
                       key={o.id}
                       onClick={() => {
                         setViewMode('2d');
-                        setActiveTool('select');
+                        setActiveTool('wall-edit');
                         setSelection([o.id], 'obstacle');
                       }}
                       className="flex cursor-pointer items-center justify-between rounded bg-slate-900 px-2 py-1.5 hover:bg-slate-800"

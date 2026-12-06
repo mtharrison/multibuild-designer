@@ -28,6 +28,8 @@ export const STATUS_COLORS: Record<BuildStatus, string> = {
   mounted: '#22c55e',
 };
 
+const NOOP_RAYCAST: THREE.Object3D['raycast'] = () => {};
+
 interface GridAndPlatesProps {
   validationMap: ValidationMap;
   onDragChange: (dragging: boolean) => void;
@@ -134,6 +136,7 @@ export function GridAndPlates({ validationMap, onDragChange }: GridAndPlatesProp
   }, [draggingPlate, endBatch, onDragChange]);
 
   const plateFrontZ = getPlateFrontZ(doc.mountConfig.offsetMm);
+  const ignoreMultiBoardClicks = activeTool === 'wall-edit';
   const activeCompDef = getCatalogItem(componentPreset.kind);
   const activeCustomMeta = doc.customAssets.find((a) => a.id === activeCustomAssetId);
 
@@ -263,6 +266,7 @@ export function GridAndPlates({ validationMap, onDragChange }: GridAndPlatesProp
               key={j.key}
               geometry={pillarGeo}
               position={[pos.x, pos.y, 0]}
+              raycast={ignoreMultiBoardClicks ? NOOP_RAYCAST : THREE.Mesh.prototype.raycast}
               castShadow
               receiveShadow
             >
@@ -297,6 +301,7 @@ export function GridAndPlates({ validationMap, onDragChange }: GridAndPlatesProp
             key={plate.id}
             geometry={geo}
             position={[world.x, world.y, doc.mountConfig.offsetMm]}
+            raycast={ignoreMultiBoardClicks ? NOOP_RAYCAST : THREE.Mesh.prototype.raycast}
             castShadow
             receiveShadow
             onPointerDown={(e) => {
