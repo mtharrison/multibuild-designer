@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { getCatalogItem } from '../../domain/catalog';
 import { getPolygonBounds } from '../../domain/polygon';
@@ -19,8 +19,10 @@ export function ViewportCanvas() {
   const componentPreset = useUiStore((s) => s.componentPreset);
   const rulerPoints = useUiStore((s) => s.rulerPoints);
   const clearRuler = useUiStore((s) => s.clearRuler);
+  const clearSelection = useUiStore((s) => s.clearSelection);
 
   const [isDragging, setIsDragging] = useState(false);
+  const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
 
   const validationMap = useMemo(() => validateProject(doc), [doc]);
   const allIssues = useMemo(() => getAllValidationIssues(validationMap), [validationMap]);
@@ -63,11 +65,22 @@ export function ViewportCanvas() {
   })();
 
   return (
-    <div className="relative h-full w-full select-none bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950">
+    <div
+      className="relative h-full w-full select-none bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950"
+      onPointerDown={(e) => {
+        pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
+      }}
+    >
       <Canvas
         shadows
         dpr={[1, 2]}
         gl={{ antialias: true, preserveDrawingBuffer: true }}
+        onPointerMissed={(e) => {
+          if (activeTool !== 'select' && activeTool !== 'wall-edit') return;
+          const down = pointerDownPosRef.current;
+          if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
+          clearSelection();
+        }}
       >
         <color attach="background" args={['#0b1120']} />
 
