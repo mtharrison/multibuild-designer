@@ -3,11 +3,8 @@ import {
   Box,
   ClipboardList,
   Download,
-  Grid3X3,
   Layers,
   MousePointer2,
-  PackagePlus,
-  PenTool,
   Redo2,
   Ruler,
   Square,
@@ -40,8 +37,6 @@ export function TopToolbar() {
   const setViewMode = useUiStore((s) => s.setViewMode);
   const activeTool = useUiStore((s) => s.activeTool);
   const setActiveTool = useUiStore((s) => s.setActiveTool);
-  const setSidebarTab = useUiStore((s) => s.setSidebarTab);
-  const selectedEntityKind = useUiStore((s) => s.selectedEntityKind);
   const showGrid = useUiStore((s) => s.showGrid);
   const setShowGrid = useUiStore((s) => s.setShowGrid);
   const statusVisualization = useUiStore((s) => s.statusVisualization);
@@ -57,9 +52,6 @@ export function TopToolbar() {
 
   const tools: { id: ActiveTool; label: string; icon: typeof MousePointer2 }[] = [
     { id: 'select', label: 'Select', icon: MousePointer2 },
-    { id: 'wall-edit', label: 'Edit Wall', icon: PenTool },
-    { id: 'place-plate', label: 'Plate', icon: Grid3X3 },
-    { id: 'place-component', label: 'Part', icon: PackagePlus },
     { id: 'ruler', label: 'Ruler', icon: Ruler },
   ];
 
@@ -164,14 +156,7 @@ export function TopToolbar() {
               <button
                 key={t.id}
                 type="button"
-                onClick={() => {
-                  setActiveTool(t.id);
-                  if (t.id === 'wall-edit') {
-                    setViewMode('2d');
-                    setSidebarTab('wall');
-                    if (selectedEntityKind !== 'obstacle') clearSelection();
-                  }
-                }}
+                onClick={() => setActiveTool(t.id)}
                 title={t.label}
                 className={`flex items-center gap-1 rounded px-2 py-1 font-medium transition ${
                   active

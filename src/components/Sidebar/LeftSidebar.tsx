@@ -131,6 +131,7 @@ export function LeftSidebar() {
                 setSidebarTab(t.id);
                 if (t.id === 'wall') {
                   setActiveTool('wall-edit');
+                  setViewMode('2d');
                   if (selectedEntityKind !== 'obstacle') clearSelection();
                 } else if (activeTool === 'wall-edit') {
                   setActiveTool('select');
@@ -156,17 +157,9 @@ export function LeftSidebar() {
             <section className="space-y-2">
               <div className="flex items-center justify-between">
                 <h3 className="font-semibold text-slate-300">Wall Boundary</h3>
-                <button
-                  type="button"
-                  onClick={() => {
-                    clearSelection();
-                    setViewMode('2d');
-                    setActiveTool('wall-edit');
-                  }}
-                  className="rounded bg-sky-600/20 px-2 py-0.5 text-[11px] font-medium text-sky-300 ring-1 ring-sky-500/40 hover:bg-sky-600/30"
-                >
-                  Edit Polygon
-                </button>
+                <span className="rounded bg-sky-950/80 px-1.5 py-0.5 text-[10px] font-medium text-sky-300 ring-1 ring-sky-500/30">
+                  Wall Mode
+                </span>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
